@@ -14,8 +14,9 @@ import {
  * The billing page's client half (billing-svc docs/m17-design.md, Part 4, P70).
  *
  * It asks the kit's account client which Customers the signed-in user may
- * see (`GET /mgmt/v1/me/billing/customers`), offers the user's own and the
- * current organization's, and shows `<Checkout>` for one with no plan and
+ * see (`GET /mgmt/v1/me/billing/customers`), offers the current
+ * organization's, in a b2c instance the user's own one-member organization,
+ * and shows `<Checkout>` for one with no plan and
  * `<BillingPortal>` for one with a plan. Every call goes out with a
  * management-API token drawn through the refresh cookie on /__pontive, which
  * carries `pontive:billing:read` and `pontive:billing:pay` (see
@@ -26,10 +27,13 @@ import {
  * locally.
  */
 
-/** A Customer the user may see, as `GET /me/billing/customers` lists it. */
+/**
+ * A Customer the user may see, as `GET /me/billing/customers` lists it. It
+ * bills an organization: there is no user subject (pontive-spec 54, D10).
+ */
 interface BillingAccount {
   id: string;
-  subject: { type: "user" | "organization"; id: string };
+  subject: { type: "organization"; id: string };
   name?: string;
   email?: string;
   permissions?: { read: boolean; pay: boolean };
@@ -38,7 +42,6 @@ interface BillingAccount {
 }
 
 interface BillingClient {
-  getUser(): { sub?: string; email?: string; name?: string } | null;
   getOrganization(): { id: string } | null;
   listMyOrganizations(): Promise<{ id: string; name?: string }[]>;
   listBillingAccounts(): Promise<BillingAccount[]>;
@@ -47,11 +50,10 @@ interface BillingClient {
   }): Promise<{ status: string }[]>;
 }
 
-/** One choice in "Bill to": the user, an organization, or a suspended one. */
+/** One choice in "Bill to": the current organization, or another one billing lists. */
 interface Choice {
-  /** `usr_...` or `org_...`: what the widgets get as `subject`. */
+  /** `org_...`: what the widgets get as `subject`. */
   subject: string;
-  kind: "user" | "organization";
   label: string;
   detail: string;
   account: BillingAccount | null;
@@ -139,7 +141,6 @@ async function hasPlan(client: BillingClient, account: BillingAccount) {
 }
 
 async function loadChoices(client: BillingClient): Promise<Choice[]> {
-  const user = client.getUser();
   const organization = client.getOrganization();
 
   const [accounts, organizations] = await Promise.all([
@@ -151,16 +152,6 @@ async function loadChoices(client: BillingClient): Promise<Choice[]> {
   const byId = new Map(accounts.map((a) => [a.subject.id, a]));
   const listed: Omit<Choice, "hasPlan">[] = [];
 
-  if (user?.sub) {
-    listed.push({
-      subject: user.sub,
-      kind: "user",
-      label: "Personal",
-      detail: user.email ?? user.name ?? user.sub,
-      account: byId.get(user.sub) ?? null,
-    });
-  }
-
   if (organization) {
     const account = byId.get(organization.id) ?? null;
     const name =
@@ -169,7 +160,6 @@ async function loadChoices(client: BillingClient): Promise<Choice[]> {
       organization.id;
     listed.push({
       subject: organization.id,
-      kind: "organization",
       label: name,
       detail: "The organization you are signed in to",
       account,
@@ -182,7 +172,6 @@ async function loadChoices(client: BillingClient): Promise<Choice[]> {
     if (listed.some((c) => c.subject === account.subject.id)) continue;
     listed.push({
       subject: account.subject.id,
-      kind: account.subject.type,
       label: account.name ?? account.subject.id,
       detail: account.recovery
         ? "Suspended for non-payment"
@@ -199,13 +188,14 @@ async function loadChoices(client: BillingClient): Promise<Choice[]> {
   );
 }
 
-/** The default: an account with a plan, the organization's first, else the user's. */
+/**
+ * The default: an account with a plan, the current organization's first, else
+ * a suspended one to recover, else the current organization's.
+ */
 function defaultChoice(choices: Choice[]): Choice | undefined {
   return (
-    choices.find((c) => c.kind === "organization" && c.hasPlan && !c.account?.recovery) ??
-    choices.find((c) => c.kind === "user" && c.hasPlan) ??
+    choices.find((c) => c.hasPlan && !c.account?.recovery) ??
     choices.find((c) => c.account?.recovery) ??
-    choices.find((c) => c.kind === "organization") ??
     choices[0]
   );
 }
@@ -374,7 +364,7 @@ export function BillingPanel() {
     return (
       <div className="pv-empty">
         <h3>Nothing to bill</h3>
-        <p>Your session names no user, so there is no account to bill.</p>
+        <p>Your session names no organization, so there is no account to bill.</p>
       </div>
     );
   }

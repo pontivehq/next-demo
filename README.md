@@ -87,8 +87,9 @@ the refresh token, so refresh-token rotation never sees it spent twice.
 `/billing` shows the kit's billing widgets (beta: they need the instance's
 `billing` capability). It lists the billing accounts the signed-in user may
 see through the kit's account client (`useAccountClient()`,
-`listBillingAccounts()`), lets the user pick their own or the current
-organization's, and shows:
+`listBillingAccounts()`), offers the current organization's, in a b2c instance
+the user's own one-member organization, and any other account billing lists,
+and shows:
 
 - `<Checkout>` when that account has no plan, offering the packages in
   `NEXT_PUBLIC_PONTIVE_BILLING_PACKAGES`, with `success-url` and `cancel-url`

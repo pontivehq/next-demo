@@ -21,7 +21,7 @@
 # `next build`, so the builder stage needs egress to fonts.googleapis.com and
 # fonts.gstatic.com. A network-isolated build will fail there, not at runtime.
 
-ARG NODE_IMAGE=node:24-alpine
+ARG NODE_IMAGE=mirror.gcr.io/library/node:24-alpine
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS deps
 WORKDIR /app

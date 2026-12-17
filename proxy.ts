@@ -13,6 +13,11 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Not the auth proxy itself, Next's internals or static files.
-  matcher: ["/((?!__pontive|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt)$).*)"],
+  // Not the auth proxy itself, Next's internals or static files. Nor the MCP
+  // endpoint and its metadata under /.well-known: their callers send a bearer
+  // token, not a session cookie, and must never be redirected into the
+  // session handshake.
+  matcher: [
+    "/((?!__pontive|mcp|\\.well-known|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt)$).*)",
+  ],
 };

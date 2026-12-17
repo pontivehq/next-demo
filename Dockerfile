@@ -33,8 +33,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Every variable this app reads is resolved at BUILD time, which is why they are
-# build args and not runtime env:
+# Every variable below is resolved at BUILD time, which is why they are build
+# args and not runtime env:
 #
 #   - PONTIVE_AUTH_HOST is read by next.config.mjs and serialised into the routes
 #     manifest as the rewrite destination.
@@ -96,6 +96,11 @@ ARG NEXT_PUBLIC_PONTIVE_AUTH_DOMAIN=/__pontive
 ENV PONTIVE_AUTH_HOST=${PONTIVE_AUTH_HOST} \
     NEXT_PUBLIC_PONTIVE_APP_ID=${NEXT_PUBLIC_PONTIVE_APP_ID} \
     NEXT_PUBLIC_PONTIVE_AUTH_DOMAIN=${NEXT_PUBLIC_PONTIVE_AUTH_DOMAIN}
+
+# The MCP endpoint's variables are runtime only, set on the Deployment and
+# never here: PONTIVE_SECRET_KEY is a secret, so it must not be baked into an
+# image, and PONTIVE_MCP_API_ID and PONTIVE_MCP_RESOURCE go with it. See
+# .env.example.
 
 RUN addgroup -S -g 1001 nodejs && adduser -S -u 1001 -G nodejs nextjs
 

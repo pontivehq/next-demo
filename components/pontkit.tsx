@@ -25,6 +25,7 @@ export {
   AccountSettings,
   OrganizationSwitcher,
   MemberManagement,
+  Approvals,
   Checkout,
   BillingPortal,
   PricingTable,

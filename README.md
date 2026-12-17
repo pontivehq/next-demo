@@ -138,6 +138,57 @@ it: the app's Allowed scopes include `offline_access`, `pontive:me:read` and
 refresh tokens are on (the me token comes from a refresh). An app that does not
 allow a scope the sign-in asks for refuses the sign-in.
 
+## Approvals with Claude (MCP)
+
+This app is also an MCP server, at `/mcp`, that a user connects their own
+Claude to: claude.ai, Claude Desktop or Claude Code. `/agents` walks through it.
+It shows Pontive's approval rules: Claude lists the user's demo orders freely,
+and a refund waits until the user approves it.
+
+- `/mcp` (`app/mcp/route.ts`) is stateless Streamable HTTP: every POST gets a
+  new `McpServer` and transport from `@modelcontextprotocol/sdk`.
+  `@pontive/server/resource-server` verifies the bearer token for the API
+  identifier, and a call without one gets a 401 whose `WWW-Authenticate` names
+  `/.well-known/oauth-protected-resource/mcp`, served by the SDK's route
+  handlers.
+- The tools (`lib/mcp.ts`) are registered on a server wrapped with
+  `withToolScopes`, which holds each one to its scope:
+
+  | Tool | Scope | Hint |
+  |---|---|---|
+  | `list_orders` | `orders:read` | read-only |
+  | `refund_order` | `orders:refund` | destructive; takes `order_id` and an optional `reason` |
+
+- The approval rule lives on the instance. When it gates `orders:refund` for
+  third-party clients, the token lists that scope in `approval_scopes`, and
+  `withToolScopes` asks Pontive before `refund_order` runs, with the summary
+  "Refund order #1002, $250.00". Until the user approves, the call is answered
+  with a tool error naming the approval page. The user approves there, or in
+  the inbox on `/approvals` (`<Approvals>`), and Claude's next call with the
+  same arguments goes through. The SDK would rather send the page by URL-mode
+  elicitation, but only to a client whose `initialize` declared it, and a
+  stateless endpoint's per-request server never sees `initialize` beside a
+  tool call: here the tool error is how the link reaches the user.
+- `/orders` shows the same orders, read with the server session's user id.
+  They live in the pod's memory (`lib/orders.ts`), so the demo runs one
+  replica, and they start over on a restart or a deploy.
+- `proxy.ts` leaves `/mcp` and `/.well-known` alone, so a bearer call is never
+  sent into the session handshake.
+
+The instance needs an API whose identifier is the connector URL
+(`https://next.demos.pontive-dev.com/mcp`), with the scopes `orders:read` and
+`orders:refund`, third-party clients on, and an approval rule on
+`orders:refund`. The server reads these at runtime, never at build:
+
+| Variable | |
+|---|---|
+| `PONTIVE_SECRET_KEY` | A secret key holding `sys:authz:check`, which the approval gate asks Pontive with. A secret: the server's environment only. Without it a refund that needs approval is refused as `approval_unavailable`. |
+| `PONTIVE_MCP_API_ID` | The API's `api_…` id, which the gate is checked on. Without it the same refusal. |
+| `PONTIVE_MCP_RESOURCE` | Optional: the API identifier. Default: the request's origin, from `X-Forwarded-Proto` and `Host`, plus `/mcp`. |
+
+The issuer is `PONTIVE_AUTH_HOST`, and the authz host is found beside
+`NEXT_PUBLIC_PONTIVE_API_BASE_URL`; the app has both already.
+
 ## Running it
 
 ```bash

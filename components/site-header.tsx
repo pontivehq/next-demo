@@ -11,6 +11,9 @@ const links = [
   { href: "/members", label: "Members" },
   { href: "/pricing", label: "Pricing" },
   { href: "/billing", label: "Billing" },
+  { href: "/orders", label: "Orders" },
+  { href: "/approvals", label: "Approvals" },
+  { href: "/agents", label: "Claude" },
   { href: "/server", label: "Server" },
 ];
 

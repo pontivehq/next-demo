@@ -1,6 +1,6 @@
 "use client";
 
-import { Provider } from "./pontkit";
+import { PontiveProvider } from "./pontkit";
 
 /**
  * `domain` is a PATH, not a hostname — `/__pontive`, which `next.config.mjs`
@@ -10,7 +10,7 @@ import { Provider } from "./pontkit";
  *
  * Every value here is public. The auth server's real hostname is `PONTIVE_AUTH_HOST`,
  * which is read in next.config.mjs at build time and never shipped to the
- * browser. The SDK is not passed: `<Provider>` injects `Auth` from
+ * browser. The SDK is not passed: `<PontiveProvider>` injects `Auth` from
  * `@pontive/oidc-client` itself.
  *
  * `apiBaseUrl` is the management API the account widgets call for organization
@@ -50,7 +50,7 @@ const SCOPE = [
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <Provider
+    <PontiveProvider
       domain={process.env.NEXT_PUBLIC_PONTIVE_AUTH_DOMAIN!}
       appId={process.env.NEXT_PUBLIC_PONTIVE_APP_ID!}
       apiBaseUrl={process.env.NEXT_PUBLIC_PONTIVE_API_BASE_URL!}
@@ -60,6 +60,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
       scope={SCOPE}
     >
       {children}
-    </Provider>
+    </PontiveProvider>
   );
 }

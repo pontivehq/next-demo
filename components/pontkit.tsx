@@ -16,7 +16,7 @@
  * placeholder they hydrate into.
  */
 export {
-  Provider,
+  PontiveProvider,
   Signin,
   Signup,
   SignedIn,

@@ -32,7 +32,7 @@ origin, so every cookie the auth server sets is first-party. The SDK is pointed
 at the path rather than the hostname:
 
 ```ts
-<Provider env={{ domain: "/__pontive", appId, ... }}>
+<PontiveProvider env={{ domain: "/__pontive", appId, ... }}>
 ```
 
 No DNS record, no certificate, no CDN configuration. A rewrite to an external
@@ -115,7 +115,7 @@ token comes from a refresh), and the deployed origin is registered on the app.
 or out (beta, like the billing widgets). It reads
 `GET NEXT_PUBLIC_PONTIVE_API_BASE_URL/v1/billing/packages/public` for
 `NEXT_PUBLIC_PONTIVE_INSTANCE_ID` with no credential, inside the app's
-`<Provider>`, so it wears the instance's theme. Each plan's button links to
+`<PontiveProvider>`, so it wears the instance's theme. Each plan's button links to
 `/billing?plan={package}&frequency={frequency}`.
 
 `<Checkout>` has no attribute that preselects a plan: it chooses the first
@@ -123,7 +123,7 @@ package and frequency of its session, in the order `packages` gives them. So
 `/billing` with `?plan=` narrows `packages` to that plan, the chosen frequency
 first and the plan's other frequencies from
 `NEXT_PUBLIC_PONTIVE_BILLING_PACKAGES` after it. Signed out, its sign-in link
-carries the query as `redirect_url`, which `<Provider>` follows once the user
+carries the query as `redirect_url`, which `<PontiveProvider>` follows once the user
 signs in. `/pricing` sets the policy pontkit-core's `docs/kit/pricing-table.md`
 publishes: the billing page's, without Stripe.
 

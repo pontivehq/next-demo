@@ -5,7 +5,7 @@ import { PricingTable } from "@/components/pontkit";
  *
  * `<PricingTable>` reads `GET {api}/v1/billing/packages/public` with the
  * instance in `X-Pontive-Instance-ID` and no credential, so it needs no
- * sign-in. It sits in the app's `<Provider>` like every other widget, which
+ * sign-in. It sits in the app's `<PontiveProvider>` like every other widget, which
  * gives it the instance's theme and words. Its Content Security Policy is in
  * next.config.mjs.
  *

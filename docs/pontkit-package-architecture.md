@@ -10,11 +10,11 @@ Scope: renaming `@saasbase-io/core-elements`, `@saasbase-io/elements` and `@revo
 | Date | Change |
 |---|---|
 | 2026-09-04 | Initial. Scope, package layout, repo split, `pont-` rename. |
-| 2026-09-06 (pm, 5) | **Everything merged.** Chain A steps 1–2 and Chain B steps 3–4 all completed: saasbase-core released and bumped across seven services, branding-svc released and bumped in identity-svc. What remains in §12 is operational — a data change, a brand recompile, a deploy, and the deprecations. |
+| 2026-09-06 (pm, 5) | **Everything merged.** Chain A steps 1–2 and Chain B steps 3–4 all completed: saasbase-core released and bumped across seven services, branding-svc released and bumped in iam-svc. What remains in §12 is operational — a data change, a brand recompile, a deploy, and the deprecations. |
 | 2026-09-06 (pm, 4) | **Steps 5–8 done.** oidc-client extracted and published; core published at 1.1.1 after §4.A steps 4–6 landed separately; the bindings monorepo built and published at 1.0.3; all three consumers migrated. Adds §15 on what a mis-marked `!` cost, records in §14 that the auth server's own CDN URL still named the old package, and updates §12 now that Chain B is half done. Three departures from the plan, all in §9 step 7: the stub file was deleted rather than generated, the generator does not emit props interfaces, and the Vite adapter went to the loader. |
 | 2026-09-06 (pm, 3) | **Renamed packages start at `1.0.0`, not `3.0.0`** (§2 *Versioning*). The old number continued the version line of the package being replaced; a new package name has no line to continue. `@pontive/pontkit-core@1.0.0` is what the repo now carries. |
 | 2026-09-06 (pm, 2) | **Headless SDKs revised to repo-per-package** (§3.1, §4). Four packages become three: `@pontive/webhooks` is dropped, because `pontive-spec/11-webhooks.md:113` tells subscribers to verify with the upstream Standard Webhooks library rather than a Pontive scheme, leaving only subscription CRUD, which is `@pontive/server`'s. The remaining three split by runtime and credential — browser / isomorphic / Node-with-a-secret — which is a forced split, not a stylistic one. `pontive-js` renamed to `pontive-oidc-client` and flattened. |
-| 2026-09-06 (pm) | **Implementation record.** §9 steps 1–4 done across five repos. Adds §12 (release chains), §13 (the HTTP header migration, which this document never mentioned and which turned out to be its own cross-service change) and §14 (pre-existing bugs the work surfaced). §6.2 gains a fourth element collision the first audit missed. §6.4 gains the four ways a mechanical rename fails silently, all found the hard way. §6.5's claim that identity-svc holds seeded flow definitions is corrected — it holds none. `auth-api/web/hosted-login` added to §1 as a consumer the plan never listed. |
+| 2026-09-06 (pm) | **Implementation record.** §9 steps 1–4 done across five repos. Adds §12 (release chains), §13 (the HTTP header migration, which this document never mentioned and which turned out to be its own cross-service change) and §14 (pre-existing bugs the work surfaced). §6.2 gains a fourth element collision the first audit missed. §6.4 gains the four ways a mechanical rename fails silently, all found the hard way. §6.5's claim that iam-svc holds seeded flow definitions is corrected — it holds none. `auth-api/web/hosted-login` added to §1 as a consumer the plan never listed. |
 | 2026-09-06 | **Corrected against the code.** Three errors fixed and two repos added. §5 (core version resolution) is **deleted** — it is already built, and the replacement it proposed would regress SRI. §6's claim that `--sb-*` tokens are "purely local" is false: branding-svc constructs token names in Go and stores compiled CSS per brand. `ui-kit` (`@revotech-group/revotech-ui-kit`, 208 elements, 1405 `--sb-*` declarations, compiled straight into core's published stylesheet) and `saasbase-dashboard` (1671 `--sb-*`, 129 files) were absent from the plan and are now in it. Decisions added: **absorb ui-kit into `pontkit-core`** (§2, §4.A) and **collapse `sb-` and `rtg-` into one `pont-` prefix** (§2, §6). Inventory numbers re-measured (§6): 8 DOM events not 1; 402 tokens in core's own `src/styles`, the 1768 figure was core plus ui-kit. Collision analysis added (§6.2). |
 
 ## 1. Current state
@@ -26,19 +26,19 @@ Scope: renaming `@saasbase-io/core-elements`, `@saasbase-io/elements` and `@revo
 | `pontkit` (ex-`saasbase-elements`) | `@saasbase-io/elements` 2.10.x | React wrappers via a hand-rolled `wrap()`, plus `./proxy` (server-side auth proxy for Next/Vite) and `./web-components` (CDN loader) subpaths. 29 source files. |
 | `saasbase-dashboard` | private app | The branding editor. 1671 distinct `--sb-*` and 655 `--rtg-*` across 129 files, `<sb-*>` markup, and a token manifest scraped from core's compiled stylesheet (`scripts/branding/refresh-token-manifest.ts`). |
 | `branding-svc` | Go service | Curates `catalog.json` (30 tags), compiles brand tokens **server-side** into `--sb-ref-*` / `--sb-sem-*` / component-tier CSS and stores the result per brand. Owns `deployment_pontkit_release` / `instance_pontkit_override` / `pontkit_release_history`. |
-| `identity-svc` | Go service | Serves the catalog to the flow engine; `GetPontkitRelease` reports the release a project loads. |
+| `iam-svc` | Go service | Serves the catalog to the flow engine; `GetPontkitRelease` reports the release a project loads. |
 | `pontive-next-demo` | consumer | Depends on `@saasbase-io/elements` from the registry only. Core is never installed. |
 | `pontive-react-demo` | consumer | Vite + React Router demo (ex-`saasbase-react-demo`). Depends on `@saasbase-io/elements`; package still named `saasbased-react-demo`. Migrates alongside the Next demo. |
 | `auth-api/web/hosted-login` | consumer, inside a service | **Not in the first draft's repo list.** The hosted sign-in and sign-up pages served on every project's auth domain. Depends on `@saasbase-io/core-elements@2.16.5` directly and constructs `sb-provider` / `sb-signin` / `sb-signup` in `src/boot.ts`. Its `dist/` is committed. Arguably a more important consumer than either demo, and it migrates with them (§9 step 8c). |
 
 Dead repos carrying the old names, archived rather than migrated: `saasbase-ui-elements` (an older package also publishing `@saasbase-io/elements`, last touched 2025-12), `saasbase-branding-and-widgets` (2026-05), `saasbase-widget-customiser` (2026-03). `loginflow-engine` was deleted outright on 2026-09-06.
 
-Also touched, by the header migration rather than the rename (§13): `saasbase-core` (the shared Go library every service embeds), `auth-api`, `management-api`, `platform-management-api`, `go-core`.
+Also touched, by the header migration rather than the rename (§13): `saasbase-core` (the shared Go library every service embeds), `auth-api`, `management-api`, `platform-api`, `go-core`.
 
 Problems that a multi-framework, multi-product future makes worse:
 
 - **Types are hand-mirrored.** Core does not export `@/types`. The React repo keeps parallel prop interfaces in `src/types/` and stub element classes in `src/virtual-web-components.ts`. Every new framework would repeat this.
-- **No element manifest.** No `custom-elements.json`. `catalog.json` is hand-maintained for branding-svc and identity-svc and does not describe props/events for wrapper generation.
+- **No element manifest.** No `custom-elements.json`. `catalog.json` is hand-maintained for branding-svc and iam-svc and does not describe props/events for wrapper generation.
 - **Adding a framework is four manual steps** in one Vite build: extend the stubs, add `src/frameworks/<fw>/index.ts`, add a Vite entry, add an `exports` key. Angular cannot live in that build at all (needs ng-packagr / Angular Package Format).
 - **Headless auth is trapped in a Lit bundle.** The OIDC/session code in core's `src/auth` is only reachable by loading the elements.
 - **Two dead brands are in the public API**, not just in package names: element tags, CSS tokens, events and window globals carry `sb`/`saasbase`, and the primitives they are built from carry `rtg` (Revotech Group). Both are visible in customer devtools and in the branding editor.
@@ -171,7 +171,7 @@ What ships today, in `saasbase-elements/src/load-web-components.ts` and `src/run
 3. **SRI-verified load.** `loadVerifiedModule` fetches through a `<script type="module">` carrying `integrity`, then `import()`s from the module map. A hash mismatch fails the source and the loader moves to the next one.
 4. Never `latest`, and never a range.
 
-The server half is built too: `branding-svc` owns `deployment_pontkit_release`, `instance_pontkit_override` and `pontkit_release_history` behind an audited promote-with-a-gate flow; `identity-svc` exposes `GetPontkitRelease`; the dashboard has a pontkit release card.
+The server half is built too: `branding-svc` owns `deployment_pontkit_release`, `instance_pontkit_override` and `pontkit_release_history` behind an audited promote-with-a-gate flow; `iam-svc` exposes `GetPontkitRelease`; the dashboard has a pontkit release card.
 
 **A version range is forbidden, not merely unnecessary.** An exact release is immutable on the CDN, cacheable forever, and is the only form that admits an SRI hash — `pontive-spec/21-element-versioning-and-compatibility.md` §5 makes this normative. The major-range URL the first draft proposed would silently drop integrity checking.
 
@@ -257,10 +257,10 @@ And one that is not silent but wastes a cycle: a `SKIP_DIRS` list containing `bu
 
 ### 6.5 Coordination
 
-- **`catalog.json` tags are cross-service.** branding-svc curates against the catalog and identity-svc's flow engine keys off tags and attribute names. Greenfield, so no dual-tag aliasing and no data migration for stored flows.
-- **Corrected: identity-svc holds no seeded flow markup.** The first draft said to "recreate seeded and default flow definitions with the new tags" in both services. All the widget markup lives in `branding-svc/db/migrations/00100_initial.sql`; identity-svc's own migrations contain zero `sb-` occurrences. Its rename is comments, resolver fixtures and prose.
+- **`catalog.json` tags are cross-service.** branding-svc curates against the catalog and iam-svc's flow engine keys off tags and attribute names. Greenfield, so no dual-tag aliasing and no data migration for stored flows.
+- **Corrected: iam-svc holds no seeded flow markup.** The first draft said to "recreate seeded and default flow definitions with the new tags" in both services. All the widget markup lives in `branding-svc/db/migrations/00100_initial.sql`; iam-svc's own migrations contain zero `sb-` occurrences. Its rename is comments, resolver fixtures and prose.
 - **Two branding-svc artifacts are generated, not hand-edited.** `pkg/builtinwidgets/widgets.json` (2280 `sb-` occurrences) and the five locale files come from the migration via `scripts/genbuiltinwidgets -write` and `scripts/genbuiltintranslations`. Edit the migration, then regenerate. Translation reconciliation reporting "0 added, 0 dropped, 0 reset" is the check that only tags moved and no copy did.
-- **identity-svc consumes branding-svc as a Go module.** `pkg/builtinwidgets` is the artifact its resolver falls back to, so identity-svc's fixtures cannot pass until branding-svc is released. Prove the rename with a temporary `replace github.com/revotech-group/branding-svc => ../branding-svc`; do not commit it.
+- **iam-svc consumes branding-svc as a Go module.** `pkg/builtinwidgets` is the artifact its resolver falls back to, so iam-svc's fixtures cannot pass until branding-svc is released. Prove the rename with a temporary `replace github.com/revotech-group/branding-svc => ../branding-svc`; do not commit it.
 - **`--sb-*` tokens are NOT purely local.** The first draft claimed "no token name is constructed from backend data." That is false. branding-svc builds token names in Go and stores the compiled stylesheet per brand:
   - `pkg/branding/compile.go:274` — `fmt.Sprintf("--sb-ref-color-%s-%s", palette, shade)`
   - `pkg/branding/compile.go:144` — `"--sb-ref-radius"`; `:43` — `var(--sb-ref-color-transparent)`; `:48-49` — the white/black map
@@ -303,7 +303,7 @@ When billing / member-management widgets exist, copy WorkOS's pattern: the serve
 1. ✅ **Done** — Repo A: absorb ui-kit (§4.A step 1), merged Tailwind config. `pontkit-core@absorb-ui-kit`, PR #313 (draft).
 2. ✅ **Done** — Repo A: §6.2 collisions by hand, then the codemod. Same branch. Build, 80/80 tests, `check:catalog` clean, Storybook 444 entries, rendered pass.
 3. ✅ **Done** — `branding-svc@pontive-rename` (full suite incl. postgres + golden corpus) and `saasbase-dashboard@pontive-headers` (`audit:tokens` 443/443, `audit:style-groups`, `audit:widget-defaults`, `tsc` all clean). `components.go`, `component.ts` and `audit-style-groups.ts` changed together.
-4. ✅ **Done** — `identity-svc@pontive-rename`. No catalog or seed data to recreate (§6.5); verified against the local branding-svc with a temporary `replace`, zero failures.
+4. ✅ **Done** — `iam-svc@pontive-rename`. No catalog or seed data to recreate (§6.5); verified against the local branding-svc with a temporary `replace`, zero failures.
 
    Not yet done for step 3: **recompiling stored brands**. That is a data operation against a live deployment, not a code change, and it belongs to the release in §12.
 5. ✅ **Done** — `oidc-client` extracted to `pontive-oidc-client`, flat at the repo root; `pontkit-core` repointed at it. Zero runtime deps, 76/76 tests, dual ESM/CJS. Published `@pontive/oidc-client@1.0.0`.
@@ -340,7 +340,7 @@ Steps 5 and 7 are independent of the rename and can run in parallel.
 | `branding-svc` | full suite incl. postgres storage and the branding golden corpus; `genbuiltinwidgets` reports the artifact current; translation reconciliation 0 added / 0 dropped / 0 reset |
 | `saasbase-dashboard` | `audit:tokens` **443 panel controls, 443 driving a real token, 0 naming nothing**; `audit:style-groups` and `audit:widget-defaults` exit 0; `tsc` 0 errors |
 | Cross-repo | core's 29 catalog tags ⊂ branding-svc's 30 (`pont-block` extra), zero non-`pont-` tags; all three copies of the component-tier regex read `^pont-[a-z0-9-]+$` |
-| `identity-svc` | full suite, zero failures, against a local `replace` of branding-svc |
+| `iam-svc` | full suite, zero failures, against a local `replace` of branding-svc |
 
 **Not yet verified, and it is the one that needs a live system:** a brand saved before the rename, recompiled after, producing the same rendered colours. That is part of the §12 Chain B release, not of any branch.
 
@@ -386,7 +386,7 @@ As of 2026-09-06 **every code change in both chains is merged and released**. Wh
 ### Chain A — the request headers (§13)
 
 1. ✅ **`saasbase-core` released** at v1.32.0, now v1.33.0. The shared Go library that reads the header.
-2. ✅ **Bumped in all seven services** that embed it — `auth-api`, `management-api`, `identity-svc`, `branding-svc`, `platform-core-svc`, `webhook-svc`, `eventbus-svc` — all on v1.33.0, all building, all suites passing. Both CORS allowlists (`auth-api`, `management-api`) name the new header.
+2. ✅ **Bumped in all seven services** that embed it — `auth-api`, `management-api`, `iam-svc`, `branding-svc`, `platform-svc`, `webhook-svc`, `eventbus-svc` — all on v1.33.0, all building, all suites passing. Both CORS allowlists (`auth-api`, `management-api`) name the new header.
 3. **Deploy those together with `saasbase-dashboard`.** Not done.
 
 **No partial state works, and the failure is not graceful.** CORS is the first gate a browser hits: until `auth-api`'s allowlist names the new header, a preflight carrying it is rejected and the request never reaches the middleware. Deploy the middleware first and every client still sending the old name gets a 400. The system is pre-launch, so a flag day is acceptable; if that stops being true, have the middleware read the new name and fall back to the old for one release, and ordering stops mattering.
@@ -396,7 +396,7 @@ As of 2026-09-06 **every code change in both chains is merged and released**. Wh
 1. ✅ Publish `@pontive/pontkit-core` (**1.1.1**) and the bindings (**1.0.3**).
 2. ✅ Migrate the consumers: both demos and `auth-api/web/hosted-login` (§9 step 8).
 3. ✅ **`branding-svc` released** with the `pont-*` catalog and regenerated `widgets.json`.
-4. ✅ **Bumped in `identity-svc`** (v0.1.1), whose resolver fixtures could not pass until then (§6.5).
+4. ✅ **Bumped in `iam-svc`** (v0.1.1), whose resolver fixtures could not pass until then (§6.5).
 5. **Move `deployment_pontkit_release` off `2.16.5`.** This is data, not code, and it is the last thing standing between a correct client and a rendering one.
 6. **Recompile every stored brand.** The compiled stylesheets in the database still carry `--sb-*` property names; nothing re-derives them on read.
 
@@ -419,7 +419,7 @@ Not in the first draft at all, and it is the change with the widest blast radius
 
 `@pontive/pontkit-core` itself no longer sends the header: a browser's access token is issued by the instance's own auth domain, and the gateway resolves the instance from that issuer — a header naming any other instance would be refused. The header is for callers whose credential is not bound to one instance (the dashboard, operator tooling).
 
-Nine repos. The header is **read** in `saasbase-core/pkg/http/middlewares/{project,context}.go` — the shared library every service embeds — which is what makes this a release rather than a rename. It is **sent** by `pontkit-core` and `saasbase-dashboard`, and **allowlisted or documented** in `auth-api`, `management-api`, `platform-management-api` and `go-core`.
+Nine repos. The header is **read** in `saasbase-core/pkg/http/middlewares/{project,context}.go` — the shared library every service embeds — which is what makes this a release rather than a rename. It is **sent** by `pontkit-core` and `saasbase-dashboard`, and **allowlisted or documented** in `auth-api`, `management-api`, `platform-api` and `go-core`.
 
 Both names are now constants in `saasbase-core/pkg/http/middlewares/headers.go` rather than literals at each use site, so the next person to touch one can find the others.
 
@@ -455,4 +455,4 @@ Recorded because it cost a burned version number and three false starts, and bec
 
 **Unpublishing is worse than deprecating.** `2.0.0` was unpublished within the 72-hour window, which works but burns that version number on npm permanently — it can never be republished. `npm dist-tag add …@1.1.1 latest` plus `npm deprecate …@2.0.0` reaches the same place with nothing destroyed, and is the better default unless the published bytes are actually harmful.
 
-**Only `pontkit` and `pontkit-core` auto-release.** The `!` markers on the branches for `identity-svc`, `saasbase-dashboard` and `management-api` are documentation; those repos do not derive versions from commit messages. Worth checking before spending effort on a message.
+**Only `pontkit` and `pontkit-core` auto-release.** The `!` markers on the branches for `iam-svc`, `saasbase-dashboard` and `management-api` are documentation; those repos do not derive versions from commit messages. Worth checking before spending effort on a message.

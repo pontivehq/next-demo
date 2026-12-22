@@ -261,7 +261,7 @@ The remaining path to production is a maintainer merging a malicious PR to `main
 
 Revised 2026-09-08, replacing a bespoke push-only role this section previously specified.
 
-`iam-svc` calls `revotech-group/ci-workflows/.github/workflows/go-microservices.yaml`, which assumes **`arn:aws:iam::${AWS_ACCOUNT_ID}:role/GithubActionsRole`** over OIDC, names the ECR repository after `${{ github.repository }}`, and creates it on first push. The demos now do exactly that. `AWS_ACCOUNT_ID` is a secret, so no account number appears in any workflow file.
+`iam-svc` calls `pontivehq/ci-workflows/.github/workflows/go-microservices.yaml`, which assumes **`arn:aws:iam::${AWS_ACCOUNT_ID}:role/GithubActionsRole`** over OIDC, names the ECR repository after `${{ github.repository }}`, and creates it on first push. The demos now do exactly that. `AWS_ACCOUNT_ID` is a secret, so no account number appears in any workflow file.
 
 The earlier design — a dedicated role scoped to `ecr:PutImage` on one repository ARN, with the trust policy pinned to one branch — was not wrong, it was **redundant**. Its whole justification was that a public repo is a place where anyone can propose a workflow change. §6.5 had already removed that by moving CI into a private repo. Keeping the bespoke role would have meant maintaining a second IAM path, diverging from the platform, for a risk that no longer existed.
 

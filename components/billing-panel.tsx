@@ -13,11 +13,10 @@ import {
 /**
  * The billing page's client half (billing-svc docs/m17-design.md, Part 4, P70).
  *
- * It asks the kit's account client which Customers the signed-in user may
- * see (`GET /mgmt/v1/me/billing/customers`), offers the current
- * organization's, in a b2c instance the user's own one-member organization,
- * and shows `<Checkout>` for one with no plan and
- * `<BillingPortal>` for one with a plan. Every call goes out with a
+ * It asks the kit's account client for the current organization's Customer
+ * (`GET /v1/me/billing/customer`), in a b2c instance the user's own one-member
+ * organization's, and shows `<Checkout>` when it has no plan and
+ * `<BillingPortal>` when it has one. Billing is always one organization's. Every call goes out with a
  * management-API token drawn through the refresh cookie on /__pontive, which
  * carries `pontive:billing:read` and `pontive:billing:pay` (see
  * components/providers.tsx).
@@ -28,7 +27,7 @@ import {
  */
 
 /**
- * A Customer the user may see, as `GET /me/billing/customers` lists it. It
+ * An organization's Customer, as `GET /me/billing/customer` answers it. It
  * bills an organization: there is no user subject (pontive-spec 54, D10).
  */
 interface BillingAccount {
@@ -43,26 +42,25 @@ interface BillingAccount {
 
 interface BillingClient {
   getOrganization(): { id: string } | null;
-  listMyOrganizations(): Promise<{ id: string; name?: string }[]>;
-  listBillingAccounts(): Promise<BillingAccount[]>;
+  getBillingAccount(options?: {
+    subject?: BillingAccount["subject"];
+  }): Promise<BillingAccount | null>;
   listMyContracts(options?: {
     subject?: BillingAccount["subject"];
   }): Promise<{ status: string }[]>;
 }
 
-/** One choice in "Bill to": the current organization, or another one billing lists. */
-interface Choice {
+/** The session's organization as this page bills it. */
+interface Current {
   /** `org_...`: what the widgets get as `subject`. */
   subject: string;
-  label: string;
-  detail: string;
   account: BillingAccount | null;
   /** A contract in force (or scheduled), as the portal reads it. */
   hasPlan: boolean;
 }
 
 type Loaded =
-  | { key: string; choices: Choice[] }
+  | { key: string; current: Current | null }
   | { key: string; failed: string };
 
 /** The contract statuses the portal shows a plan for (pontkit-core `currentContract`). */
@@ -120,7 +118,7 @@ const CANCEL_URL = "/billing?checkout=canceled";
 function isBillingClient(client: unknown): client is BillingClient {
   const c = client as Partial<BillingClient> | undefined;
   return (
-    typeof c?.listBillingAccounts === "function" &&
+    typeof c?.getBillingAccount === "function" &&
     typeof c?.listMyContracts === "function"
   );
 }
@@ -140,64 +138,20 @@ async function hasPlan(client: BillingClient, account: BillingAccount) {
   return contracts.some((c) => PLAN_STATUSES.includes(c.status));
 }
 
-async function loadChoices(client: BillingClient): Promise<Choice[]> {
+/** The session's organization and its plan, or null when the session names none. */
+async function loadCurrent(client: BillingClient): Promise<Current | null> {
   const organization = client.getOrganization();
+  if (!organization) return null;
 
-  const [accounts, organizations] = await Promise.all([
-    client.listBillingAccounts(),
-    // Only for the organization's name; the id is enough without it.
-    client.listMyOrganizations().catch(() => []),
-  ]);
+  const account = await client.getBillingAccount({
+    subject: { type: "organization", id: organization.id },
+  });
 
-  const byId = new Map(accounts.map((a) => [a.subject.id, a]));
-  const listed: Omit<Choice, "hasPlan">[] = [];
-
-  if (organization) {
-    const account = byId.get(organization.id) ?? null;
-    const name =
-      organizations.find((o) => o.id === organization.id)?.name ??
-      account?.name ??
-      organization.id;
-    listed.push({
-      subject: organization.id,
-      label: name,
-      detail: "The organization you are signed in to",
-      account,
-    });
-  }
-
-  // Anything else billing lists: a suspended organization its owner may
-  // recover (P79), which the session's token no longer names.
-  for (const account of accounts) {
-    if (listed.some((c) => c.subject === account.subject.id)) continue;
-    listed.push({
-      subject: account.subject.id,
-      label: account.name ?? account.subject.id,
-      detail: account.recovery
-        ? "Suspended for non-payment"
-        : "Another account you may see",
-      account,
-    });
-  }
-
-  return Promise.all(
-    listed.map(async (choice) => ({
-      ...choice,
-      hasPlan: choice.account ? await hasPlan(client, choice.account) : false,
-    })),
-  );
-}
-
-/**
- * The default: an account with a plan, the current organization's first, else
- * a suspended one to recover, else the current organization's.
- */
-function defaultChoice(choices: Choice[]): Choice | undefined {
-  return (
-    choices.find((c) => c.hasPlan && !c.account?.recovery) ??
-    choices.find((c) => c.account?.recovery) ??
-    choices[0]
-  );
+  return {
+    subject: organization.id,
+    account,
+    hasPlan: account ? await hasPlan(client, account) : false,
+  };
 }
 
 export function BillingPanel() {
@@ -207,15 +161,14 @@ export function BillingPanel() {
 
   const [reloads, setReloads] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [chosen, setChosen] = useState<string | null>(null);
   const [showPortal, setShowPortal] = useState(false);
   const [recovering, setRecovering] = useState<string | null>(null);
   const [recoveryInput, setRecoveryInput] = useState("");
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
 
   const billing = isBillingClient(client) ? client : null;
-  // What the list depends on: the organization the session acts in. A token
-  // refresh changes nothing here, so it does not read the list again.
+  // What the page depends on: the organization the session acts in. A token
+  // refresh changes nothing here, so it does not read the account again.
   const organizationId =
     session?.organizationId ?? billing?.getOrganization()?.id ?? "";
   const key = `${organizationId}|${reloads}`;
@@ -223,9 +176,9 @@ export function BillingPanel() {
   useEffect(() => {
     if (!billing) return;
     let cancelled = false;
-    loadChoices(billing).then(
-      (choices) => {
-        if (!cancelled) setLoaded({ key, choices });
+    loadCurrent(billing).then(
+      (current) => {
+        if (!cancelled) setLoaded({ key, current });
       },
       (error: unknown) => {
         if (!cancelled) setLoaded({ key, failed: errorCode(error) });
@@ -333,7 +286,7 @@ export function BillingPanel() {
     return <Loading />;
   }
 
-  // The list was refused. The portal, unscoped, says why in the kit's own
+  // The read was refused. The portal says why in the kit's own
   // words: an app without the billing scopes, a user who may not see this
   // billing, or billing not enabled on the instance.
   if ("failed" in loaded) {
@@ -341,7 +294,7 @@ export function BillingPanel() {
       <div className="pv-billing">
         <BillingPortal key={`failed-${key}`} />
         <p className="pv-billing__hint">
-          The list of your billing accounts was refused (
+          Reading this organization&apos;s billing was refused (
           <code className="pv-code">{loaded.failed}</code>).{" "}
           <button
             type="button"
@@ -356,15 +309,18 @@ export function BillingPanel() {
     );
   }
 
-  const choices = loaded.choices;
-  const current =
-    choices.find((c) => c.subject === chosen) ?? defaultChoice(choices);
+  const current = loaded.current;
 
   if (!current) {
     return (
-      <div className="pv-empty">
-        <h3>Nothing to bill</h3>
-        <p>Your session names no organization, so there is no account to bill.</p>
+      <div className="pv-billing">
+        <div className="pv-empty">
+          <h3>Nothing to bill</h3>
+          <p>
+            Your session names no organization, so there is no account to bill.
+          </p>
+        </div>
+        {recoveryForm}
       </div>
     );
   }
@@ -374,47 +330,6 @@ export function BillingPanel() {
   return (
     <div className="pv-billing">
       {notice ? <p className="pv-billing__notice">{notice}</p> : null}
-
-      {choices.length > 1 ? (
-        <fieldset className="pv-billing__choices">
-          <legend className="pv-kicker">Bill to</legend>
-          {choices.map((choice) => (
-            <label
-              key={choice.subject}
-              className="pv-billing__choice"
-              data-selected={choice.subject === current.subject || undefined}
-            >
-              <input
-                type="radio"
-                name="pv-bill-to"
-                value={choice.subject}
-                checked={choice.subject === current.subject}
-                onChange={() => {
-                  setChosen(choice.subject);
-                  setShowPortal(false);
-                }}
-              />
-              <span className="pv-billing__choice-body">
-                <span className="pv-billing__choice-label">{choice.label}</span>
-                <span className="pv-billing__choice-detail">{choice.detail}</span>
-              </span>
-              <span
-                className={
-                  choice.hasPlan && !choice.account?.recovery
-                    ? "pv-status pv-status--on"
-                    : "pv-status"
-                }
-              >
-                {choice.account?.recovery
-                  ? "Suspended"
-                  : choice.hasPlan
-                    ? "Plan"
-                    : "No plan"}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
 
       {portal ? (
         <BillingPortal key={`portal-${current.subject}`} subject={current.subject} />
